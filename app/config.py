@@ -92,6 +92,7 @@ class CONFIG:
 
     MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", 0))
     MAX_PENDING_REQUESTS = int(os.getenv("MAX_PENDING_REQUESTS", 0))
+    RECORDINGS_PATH = os.getenv("RECORDINGS_PATH", "/recordings")
 
     CORS_ALLOW_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if origin.strip()]
     ROOT_PATH = os.getenv("ROOT_PATH", "").rstrip("/")

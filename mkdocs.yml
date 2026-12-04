@@ -16,6 +16,7 @@ validation:
 nav:
   - Overview: index.md
   - Installation: run.md
+  - Windows dictation: dictation.md
   - OpenAI API: openai.md
   - Legacy API: endpoints.md
   - Configuration: environmental-variables.md

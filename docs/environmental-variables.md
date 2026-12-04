@@ -29,6 +29,7 @@ The service is configured with environment variables. All of them are optional.
 | `SAMPLE_RATE`              | `16000`                         | Sample rate audio is converted to. Whisper expects 16 kHz      |
 | `MAX_UPLOAD_SIZE_MB`       | `0`                             | Largest accepted upload in MB; `0` means no limit, see [Limits](#limits) |
 | `MAX_PENDING_REQUESTS`     | `0`                             | Requests processed or waiting at once; `0` means no limit      |
+| `RECORDINGS_PATH`          | `/recordings`                   | Directory for WAV and text files saved by the local dictation endpoint |
 | `CORS_ALLOW_ORIGINS`       | unset                           | Comma-separated origins allowed to call the API from a browser |
 | `ROOT_PATH`                | unset                           | URL prefix when served behind a reverse proxy, e.g. `/whisper` |
 | `LOG_LEVEL`                | `INFO`                          | `DEBUG`, `INFO`, `WARNING` or `ERROR`, see [Logging](#logging) |

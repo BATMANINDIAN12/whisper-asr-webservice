@@ -90,6 +90,9 @@ docker run -d -p 9000:9000 -v $PWD/cache:/root/.cache onerahmet/openai-whisper-a
 
 Full documentation is available at <https://ahmetoner.github.io/whisper-asr-webservice>.
 
+For a Windows `Alt+3` microphone dictation helper backed by a self-contained GPU image, see
+[Windows dictation](docs/dictation.md).
+
 ## Development
 
 Requires Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).

@@ -52,6 +52,7 @@ curl http://localhost:9000/v1/audio/transcriptions -F model=whisper-1 -F file=@a
 ## Next Steps
 
 - [Installation](run.md): Docker images, GPU setup and model caching
+- [Windows dictation](dictation.md): global Alt+3 microphone recording with a bundled GPU model
 - [OpenAI API](openai.md): the OpenAI-compatible endpoints and SDK examples
 - [Legacy API](endpoints.md): the original endpoints, parameters and response formats
 - [Configuration](environmental-variables.md): all environment variables

@@ -1,16 +1,19 @@
 import importlib.metadata
+import io
 import logging
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from os import path
+from pathlib import Path
 from threading import Thread
 from typing import Annotated, Literal, Optional, Union
 from urllib.parse import quote
 
 import click
 import uvicorn
-from fastapi import Depends, FastAPI, File, Query, Request, Security, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Security, UploadFile
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +26,7 @@ from whisper import tokenizer
 from app import openai_api, service
 from app.config import CONFIG, CTRANSLATE2_GPU_UNSUPPORTED
 from app.results import format_result
+from app.utils import load_audio
 
 logging.basicConfig(
     level=max(logging.getLevelName(CONFIG.LOG_LEVEL), logging.INFO),
@@ -173,6 +177,77 @@ async def health():
     if not service.model_ready.is_set():
         return JSONResponse({"status": "loading"}, status_code=503)
     return {"status": "ok"}
+
+
+@app.post(
+    "/dictation/transcriptions",
+    tags=["Audio"],
+    dependencies=[Security(service.verify_api_key), Depends(service.limit_pending_requests)],
+)
+def save_dictation_transcription(
+    file: Annotated[UploadFile, File()],
+    recording_id: Annotated[str, Form()],
+):
+    """Save a recording in the container and return its transcript."""
+    if not re.fullmatch(r"\d{8}T\d{6}\.\d{6}Z-[0-9a-f]{32}", recording_id):
+        raise HTTPException(status_code=400, detail="The recording ID is invalid")
+
+    recording_bytes = file.file.read()
+    if not recording_bytes:
+        raise HTTPException(status_code=400, detail="The uploaded file contains no audio")
+
+    try:
+        audio = load_audio(io.BytesIO(recording_bytes))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    recordings_dir = Path(CONFIG.RECORDINGS_PATH)
+    audio_path = recordings_dir / f"{recording_id}.wav"
+    transcript_path = recordings_dir / f"{recording_id}.txt"
+    try:
+        recordings_dir.mkdir(parents=True, exist_ok=True)
+        temporary_audio = recordings_dir / f".{recording_id}.wav.tmp"
+        temporary_audio.write_bytes(recording_bytes)
+        os.replace(temporary_audio, audio_path)
+    except OSError as exc:
+        logger.exception("Could not save dictation recording %s", recording_id)
+        raise HTTPException(status_code=500, detail="Could not save the recording") from exc
+
+    start = time.time()
+    try:
+        result = service.asr_model.transcribe(
+            audio,
+            "transcribe",
+            None,
+            None,
+            CONFIG.VAD_FILTER,
+            False,
+            {"diarize": False, "min_speakers": None, "max_speakers": None},
+        )
+    except Exception:
+        logger.exception("Could not transcribe dictation recording %s", recording_id)
+        raise
+    transcript = result["text"]
+    try:
+        temporary_transcript = recordings_dir / f".{recording_id}.txt.tmp"
+        temporary_transcript.write_text(f"{transcript}\n" if transcript else "", encoding="utf-8")
+        os.replace(temporary_transcript, transcript_path)
+    except OSError as exc:
+        logger.exception("Could not save dictation transcript %s", recording_id)
+        raise HTTPException(status_code=500, detail="Could not save the transcript") from exc
+
+    logger.info(
+        "Saved and transcribed dictation %s (%.1fs) in %.1fs",
+        recording_id,
+        result["duration"],
+        time.time() - start,
+    )
+    return {
+        "recording_id": str(recording_id),
+        "text": transcript,
+        "audio_file": audio_path.name,
+        "transcript_file": transcript_path.name,
+    }
 
 
 @app.post(

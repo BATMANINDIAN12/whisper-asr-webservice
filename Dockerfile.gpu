@@ -40,7 +40,7 @@ COPY README.md LICENCE ./
 COPY app ./app
 RUN uv sync --locked --no-default-groups --group cuda
 
-FROM base
+FROM base AS runtime
 
 ENV PATH="${PATH}:/app/.venv/bin" \
     PYTHONUNBUFFERED=1
@@ -58,3 +58,19 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5m --retries=3 \
     CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/health', timeout=4)"]
 
 ENTRYPOINT ["whisper-asr-webservice"]
+
+# Local dictation image with the Faster Whisper large-v3 snapshot cached in the image.
+FROM runtime AS dictation
+
+ENV ASR_ENGINE=faster_whisper \
+    ASR_MODEL=large-v3 \
+    ASR_DEVICE=cuda \
+    ASR_QUANTIZATION=float16 \
+    ASR_MODEL_PATH=/opt/whisper-cache
+
+RUN /app/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='Systran/faster-whisper-large-v3', cache_dir='/opt/whisper-cache')"
+
+ENV HF_HUB_OFFLINE=1
+
+# Keep the published/default GPU image unchanged; the dictation image is an explicit build target.
+FROM runtime AS final

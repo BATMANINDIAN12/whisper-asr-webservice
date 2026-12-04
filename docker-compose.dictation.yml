@@ -1,0 +1,25 @@
+services:
+  whisper-dictation:
+    image: whisper-asr-dictation:large-v3
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+      target: dictation
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      ASR_ENGINE: faster_whisper
+      ASR_MODEL: large-v3
+      ASR_DEVICE: cuda
+      ASR_QUANTIZATION: float16
+      ASR_MODEL_PATH: /opt/whisper-cache
+      HF_HUB_OFFLINE: "1"
+      MODEL_IDLE_TIMEOUT: "600"
+      RECORDINGS_PATH: /recordings
+    ports:
+      - "127.0.0.1:9001:9000"
